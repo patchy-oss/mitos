@@ -1,0 +1,15 @@
+[package]
+name = "acp-types"
+description = "Serde data types for the Agent Client Protocol (ACP) used by Mitos"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

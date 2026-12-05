@@ -1,0 +1,33 @@
+[package]
+name = "acp"
+description = "Async Agent Client Protocol client and NDJSON transport for Mitos"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[features]
+default = []
+test-support = []
+
+[dependencies]
+acp-types.workspace = true
+stdx.workspace = true
+
+anyhow.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+slotmap.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "io-util", "time", "process", "macros", "sync"] }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "io-util", "time", "process", "macros", "sync"] }

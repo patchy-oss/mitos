@@ -17,6 +17,8 @@ members = [
   "crates/event",
   "crates/dap-types",
   "crates/dap",
+  "crates/acp-types",
+  "crates/acp",
   "crates/debugger",
   "crates/loader",
   "crates/grammar-build",
@@ -76,6 +78,8 @@ buffer = { path = "crates/buffer" }
 dap = { path = "crates/dap" }
 debugger = { path = "crates/debugger" }
 dap-types = { path = "crates/dap-types" }
+acp = { path = "crates/acp" }
+acp-types = { path = "crates/acp-types" }
 event = { path = "crates/event" }
 loader = { path = "crates/loader" }
 grammar-build = { path = "crates/grammar-build" }

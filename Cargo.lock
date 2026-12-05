@@ -3,6 +3,30 @@
 version = 4
 
 [[package]]
+name = "acp"
+version = "0.2.1"
+dependencies = [
+ "acp-types",
+ "anyhow",
+ "libc",
+ "log",
+ "serde",
+ "serde_json",
+ "slotmap",
+ "stdx",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "acp-types"
+version = "0.2.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
