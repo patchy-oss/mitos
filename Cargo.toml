@@ -19,6 +19,7 @@ members = [
   "crates/dap",
   "crates/acp-types",
   "crates/acp",
+  "crates/ai-review",
   "crates/debugger",
   "crates/loader",
   "crates/grammar-build",
@@ -80,6 +81,7 @@ debugger = { path = "crates/debugger" }
 dap-types = { path = "crates/dap-types" }
 acp = { path = "crates/acp" }
 acp-types = { path = "crates/acp-types" }
+ai-review = { path = "crates/ai-review" }
 event = { path = "crates/event" }
 loader = { path = "crates/loader" }
 grammar-build = { path = "crates/grammar-build" }
