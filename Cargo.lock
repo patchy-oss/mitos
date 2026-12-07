@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "acp"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "acp-types",
  "anyhow",
@@ -20,7 +20,7 @@ dependencies = [
 
 [[package]]
 name = "acp-types"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -56,7 +56,7 @@ dependencies = [
 
 [[package]]
 name = "ai-review"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "core",
