@@ -16,9 +16,11 @@ use workspace::trust::ImplicitTrustLevel;
 
 use ui_core::graphics::CursorKind;
 
+mod acp;
 mod commands;
 mod diagnostics;
 mod watch;
+pub use acp::{AcpAgentConfig, AcpConfig, AcpWritePolicy};
 pub use commands::{CustomCommand, CustomCommands};
 pub use diagnostics::{DiagnosticFilter, InlineDiagnosticsConfig};
 pub use watch::WatchConfig;
@@ -421,6 +423,7 @@ pub struct Config {
     #[serde(default)]
     pub search: SearchConfig,
     pub lsp: LspConfig,
+    pub acp: AcpConfig,
     pub debugger: DebuggerConfig,
     /// Ruler columns and the character used to draw them.
     pub rulers: RulersConfig,
@@ -1341,6 +1344,7 @@ impl Default for Config {
             command_line: CommandLineConfig::default(),
             search: SearchConfig::default(),
             lsp: LspConfig::default(),
+            acp: AcpConfig::default(),
             debugger: DebuggerConfig::default(),
             rulers: RulersConfig::default(),
             whitespace: WhitespaceConfig::default(),

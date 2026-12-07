@@ -239,6 +239,18 @@ fn status(
     Ok(())
 }
 
+pub(crate) fn head_revision(path: &Path, trust_full: bool) -> Result<Option<String>> {
+    let dir = if path.is_dir() {
+        path
+    } else {
+        path.parent()
+            .and_then(|p| p.ancestors().find(|a| a.is_dir()))
+            .context("path has no existing directory")?
+    };
+    let repo = open_repo(dir, trust_full)?.to_thread_local();
+    Ok(Some(staged_base_tree(&repo)?.to_hex().to_string()))
+}
+
 pub(crate) fn staged_base_tree(repo: &Repository) -> gix::Result<ObjectId> {
     if repo.workdir().is_some_and(|root| root.join(".jj").is_dir())
         && let Some(tree) = jj_conflict_first_side_tree(repo)

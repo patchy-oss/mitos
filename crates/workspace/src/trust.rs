@@ -60,6 +60,8 @@ pub enum TrustQuery {
     LocalConfig,
     /// Query whether git integration can trust the .git/config
     Git,
+    /// Query whether ACP agent processes may be spawned in the workspace
+    Agent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1004,5 +1006,39 @@ mod test {
         assert_eq!(a, b);
         assert_ne!(a, c);
         assert_eq!(a.len(), 64); // hex sha256
+    }
+
+    #[test]
+    fn agent_trust_requires_explicit_grant_and_respects_stale() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = dir.path();
+        write_file(&workspace.join(".mitos").join("config.toml"), "a = 1");
+
+        let trust = WorkspaceTrust::new(
+            Config {
+                level: ImplicitTrustLevel::Servers,
+                ..Config::default()
+            },
+            dir.path().join("trust-store"),
+        );
+
+        assert_eq!(trust.query(workspace, TrustQuery::Lsp), TrustStatus::Trusted);
+        assert_eq!(
+            trust.query(workspace, TrustQuery::Agent),
+            TrustStatus::Untrusted
+        );
+
+        trust.trust(workspace).unwrap();
+        assert_eq!(
+            trust.query(workspace, TrustQuery::Agent),
+            TrustStatus::Trusted
+        );
+
+        write_file(&workspace.join(".mitos").join("config.toml"), "a = 2");
+        trust.inner.lock().remove(workspace);
+        assert_eq!(
+            trust.query(workspace, TrustQuery::Agent),
+            TrustStatus::Untrusted
+        );
     }
 }

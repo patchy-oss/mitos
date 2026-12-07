@@ -168,6 +168,17 @@ impl DiffProvider {
         )?;
         result.into_inner().transpose()
     }
+
+    pub(super) fn head_revision(&self, _path: &Path, _trust_full: bool) -> Result<Option<String>> {
+        match *self {
+            #[cfg(feature = "git")]
+            Self::Git => crate::git::head_revision(_path, _trust_full),
+            #[cfg(feature = "jj")]
+            Self::Jj(_) => Ok(None),
+            #[cfg(test)]
+            Self::Test(name) => Ok(Some(test_name(name)?.to_owned())),
+        }
+    }
 }
 
 #[cfg(test)]

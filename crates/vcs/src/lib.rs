@@ -217,6 +217,43 @@ impl DiffProviderRegistry {
         self.query(|provider| provider.file_status(path, trust_full))
     }
 
+    /// Synchronously collect all changed and untracked files within `scope` on the caller's
+    /// blocking worker.
+    pub fn collect_file_statuses(
+        &self,
+        scope: &ChangedFileScope,
+        trust_full: bool,
+    ) -> Result<Vec<FileStatus>> {
+        let statuses = std::cell::RefCell::new(Vec::new());
+        let first_err = std::cell::RefCell::new(None);
+        self.query(|provider| {
+            statuses.borrow_mut().clear();
+            *first_err.borrow_mut() = None;
+            provider.for_each_file_status(scope, trust_full, |_, item| match item {
+                Ok(status) => {
+                    statuses.borrow_mut().push(status);
+                    true
+                }
+                Err(err) => {
+                    *first_err.borrow_mut() = Some(err);
+                    false
+                }
+            })
+        })?;
+        if let Some(err) = first_err.into_inner() {
+            return Err(err);
+        }
+        Ok(statuses.into_inner())
+    }
+
+    /// Return an opaque identifier for the repository's current base revision (e.g. Git HEAD
+    /// tree ID), or `None` when no provider supplies one.
+    pub fn head_revision(&self, path: &Path, trust_full: bool) -> Option<String> {
+        self.query(|provider| provider.head_revision(path, trust_full))
+            .ok()
+            .flatten()
+    }
+
     fn query<T>(&self, mut query: impl FnMut(&DiffProvider) -> Result<T>) -> Result<T> {
         let mut error = anyhow!("No VCS provider available");
         for provider in self.providers.iter() {
