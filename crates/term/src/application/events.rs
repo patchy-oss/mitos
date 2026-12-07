@@ -142,6 +142,15 @@ where
                     return false;
                 }
             }
+            EditorEvent::AcpEvent((id, payload)) => {
+                let needs_render = self.editor.handle_acp_event(id, payload).await;
+                if !needs_render {
+                    return false;
+                }
+            }
+            EditorEvent::AcpPermission(prompt) => {
+                log::debug!("received ACP permission prompt {:?}", prompt.id);
+            }
             EditorEvent::Redraw => {}
             EditorEvent::IdleTimer => {
                 self.editor.clear_idle_timer();

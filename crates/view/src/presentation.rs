@@ -14,6 +14,7 @@ pub(crate) struct Pending {
     pub trust: VecDeque<features::workspace_trust::TrustRequest>,
     pub workspace_edits: VecDeque<crate::workspace_edit::confirmation::ConfirmationRequest>,
     pub workspace_edit_active: bool,
+    pub acp_permissions: VecDeque<crate::acp::PermissionPrompt>,
 }
 
 /// Clones retain the editor destination, including document-only signature triggers.
@@ -48,6 +49,12 @@ impl Inbox {
                         .map(EditorEvent::ReloadConfirmation)
                 })
                 .or_else(|| pending.trust.pop_front().map(EditorEvent::WorkspaceTrust))
+                .or_else(|| {
+                    pending
+                        .acp_permissions
+                        .pop_front()
+                        .map(EditorEvent::AcpPermission)
+                })
                 .or_else(|| {
                     if pending.workspace_edit_active {
                         return None;

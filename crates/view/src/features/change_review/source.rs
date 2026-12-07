@@ -12,7 +12,7 @@ use text_diff::{Review, ReviewLine, ReviewLineKind};
 use crate::Editor;
 
 #[derive(Clone)]
-pub(super) struct LanguageContext {
+pub(crate) struct LanguageContext {
     loader: Arc<Loader>,
     language: Option<Language>,
 }

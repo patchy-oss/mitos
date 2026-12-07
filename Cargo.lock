@@ -55,6 +55,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ai-review"
+version = "0.2.1"
+dependencies = [
+ "anyhow",
+ "core",
+ "stdx",
+ "text-diff",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5541,6 +5551,9 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "view"
 version = "0.3.0"
 dependencies = [
+ "acp",
+ "acp-types",
+ "ai-review",
  "anyhow",
  "arc-swap",
  "buffer",

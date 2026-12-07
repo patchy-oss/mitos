@@ -108,3 +108,6 @@ mod change_review_live;
 #[cfg(feature = "integration")]
 #[path = "handler_setup/lsp_dispatch.rs"]
 mod lsp_dispatch;
+
+#[path = "handler_setup/acp.rs"]
+mod acp;

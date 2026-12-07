@@ -3,7 +3,11 @@
 
 use stdx::rope::RopeExt as _;
 
-use std::{ops::Range, path::Path, sync::Arc};
+use std::{
+    ops::Range,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use anyhow::{ensure, Result};
 use editor_core::{movement::Direction, Range as SelectionRange, Rope, Selection, Transaction};
@@ -12,6 +16,34 @@ use text_diff::ReviewLine;
 
 use super::{run_review, Review, ReviewLineKind, ReviewRequest, ReviewSnapshot, ReviewSource};
 use crate::{editor::Action, Document, DocumentId, Editor};
+
+#[derive(Clone)]
+pub struct AiReviewRequest {
+    pub path: PathBuf,
+    pub workspace: PathBuf,
+    pub baseline: Rope,
+    pub current: Rope,
+    pub(super) context: super::LanguageContext,
+}
+
+impl AiReviewRequest {
+    pub fn capture(editor: &Editor, path: &Path, baseline: Rope, current: Rope) -> Self {
+        let workspace = editor
+            .document_by_path(path)
+            .map_or_else(|| editor.workspace().root().to_owned(), |doc| doc.workspace_root().to_owned());
+        Self {
+            path: path.to_owned(),
+            workspace,
+            baseline,
+            current,
+            context: super::LanguageContext::capture(editor, path),
+        }
+    }
+
+    pub fn is_current(&self, editor: &Editor) -> bool {
+        self.context.is_current(editor, &self.path)
+    }
+}
 
 pub struct ReviewDocument {
     request: Request,
@@ -29,30 +61,35 @@ pub struct ReviewDocument {
 enum Request {
     Live(ReviewRequest),
     Historical(super::HistoricalReviewRequest),
+    AiChange(AiReviewRequest),
 }
 impl Request {
     fn path(&self) -> &Path {
         match self {
             Self::Live(r) => r.status.path(),
             Self::Historical(r) => &r.path,
+            Self::AiChange(r) => &r.path,
         }
     }
     fn workspace(&self) -> &Path {
         match self {
             Self::Live(r) => &r.workspace,
             Self::Historical(r) => &r.workspace,
+            Self::AiChange(r) => &r.workspace,
         }
     }
     fn comparison(&self) -> super::ReviewComparison {
         match self {
             Self::Live(r) => r.comparison,
             Self::Historical(_) => super::ReviewComparison::Historical,
+            Self::AiChange(_) => super::ReviewComparison::AiChange,
         }
     }
     fn is_current(&self, editor: &Editor) -> bool {
         match self {
             Self::Live(r) => r.is_current(editor),
             Self::Historical(r) => r.is_current(editor),
+            Self::AiChange(r) => r.is_current(editor),
         }
     }
     fn work(self, previous: Option<Arc<ReviewSnapshot>>) -> Work {
@@ -63,6 +100,7 @@ impl Request {
                 observed: None,
             },
             Self::Historical(r) => Work::Historical(Arc::new(r)),
+            Self::AiChange(r) => Work::AiChange(r),
         }
     }
 }
@@ -93,7 +131,7 @@ impl ReviewDocument {
     pub fn revision_label(&self) -> Option<&str> {
         match &self.request {
             Request::Historical(r) => Some(&r.label),
-            Request::Live(_) => None,
+            Request::Live(_) | Request::AiChange(_) => None,
         }
     }
 
@@ -136,6 +174,7 @@ enum Work {
         observed: Option<Arc<Observed>>,
     },
     Snapshot(Arc<ReviewSource>),
+    AiChange(AiReviewRequest),
 }
 
 type RowChanges = Vec<Option<Vec<Range<usize>>>>;
@@ -192,6 +231,35 @@ impl Editor {
         Ok(self.open_review_request(Request::Historical(request), action, work))
     }
 
+    /// Open a read-only AI review projection backed by [`ReviewSource`] and the
+    /// normal document/split model.
+    pub fn open_ai_review_document(
+        &mut self,
+        request: AiReviewRequest,
+        action: Action,
+    ) -> DocumentId {
+        let request = Request::AiChange(request);
+        let work = request.clone().work(None);
+        self.open_review_request(request, action, work)
+    }
+
+    pub(crate) fn refresh_ai_reviews_for_path(&mut self, path: &Path) {
+        let ids: Vec<_> = self
+            .documents()
+            .filter_map(|doc| {
+                doc.review()
+                    .filter(|review| {
+                        review.comparison() == super::ReviewComparison::AiChange
+                            && review.path() == path
+                    })
+                    .map(|_| doc.id())
+            })
+            .collect();
+        for id in ids {
+            self.refresh_review_document(id, true);
+        }
+    }
+
     fn open_review_request(&mut self, request: Request, action: Action, work: Work) -> DocumentId {
         let review = Arc::new(Review::notice("Loading diff…"));
         let projection = projection(&review);
@@ -204,7 +272,7 @@ impl Editor {
                     && review.revision_label()
                         == match &request {
                             Request::Historical(r) => Some(r.label.as_str()),
-                            Request::Live(_) => None,
+                            Request::Live(_) | Request::AiChange(_) => None,
                         }
             })
             .map(ReviewDocument::instance)
@@ -282,6 +350,17 @@ impl Editor {
                 request.refresh_context(self);
                 Request::Historical(request)
             }
+            Request::AiChange(request) => {
+                let (baseline, current) = self
+                    .ai_review_snapshot_for(&request.path)
+                    .unwrap_or_else(|| (Rope::new(), Rope::new()));
+                Request::AiChange(AiReviewRequest::capture(
+                    self,
+                    &request.path,
+                    baseline,
+                    current,
+                ))
+            }
         };
         self.documents
             .get_mut(&id)
@@ -310,9 +389,10 @@ impl Editor {
         let request = match &work {
             Work::Read { request, .. } => Some(Request::Live((**request).clone())),
             Work::Historical(request) => Some(Request::Historical((**request).clone())),
+            Work::AiChange(request) => Some(Request::AiChange(request.clone())),
             Work::Snapshot(_) => match &state.request {
                 Request::Historical(request) => Some(Request::Historical(request.clone())),
-                Request::Live(_) => None,
+                Request::Live(_) | Request::AiChange(_) => None,
             },
         };
         let loading = state.loading;
@@ -360,6 +440,16 @@ impl Editor {
                             .and_then(|snapshot| Ok((snapshot.source.clone(), snapshot.diff()?)))
                     }
                     Work::Snapshot(source) => {
+                        let review = source.compute(&|| check.is_canceled());
+                        Ok((source, review))
+                    }
+                    Work::AiChange(request) => {
+                        let source = Arc::new(ReviewSource::new(
+                            request.baseline,
+                            request.current,
+                            None,
+                            request.context,
+                        ));
                         let review = source.compute(&|| check.is_canceled());
                         Ok((source, review))
                     }

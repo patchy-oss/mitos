@@ -3,6 +3,7 @@
 //! Documents own feature state; editor handlers own callback destinations.
 //! Frontends trigger operations and consume validated updates or cached data.
 
+pub mod ai_review;
 pub mod auto_reload;
 pub mod auto_save;
 pub mod blame;

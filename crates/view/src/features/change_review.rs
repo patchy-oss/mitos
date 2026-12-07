@@ -19,9 +19,9 @@ pub(crate) use live::{
     handle_file_events, has_live_reviews, invalidate, poll, Handler, ReviewTrigger,
 };
 pub(crate) mod historical;
-pub use document::ReviewDocument;
+pub use document::{AiReviewRequest, ReviewDocument};
 pub use historical::{HistoricalReviewRequest, HistoricalReviewSnapshot};
-use source::LanguageContext;
+pub(crate) use source::LanguageContext;
 pub use source::ReviewSource;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -36,6 +36,8 @@ pub enum ReviewComparison {
     Head,
     /// HEAD compared with the saved working file, independent of open buffers.
     HeadToWorktree,
+    /// Pre-AI baseline compared with the current buffer or AI-modified file.
+    AiChange,
 }
 
 impl ReviewComparison {
@@ -46,6 +48,7 @@ impl ReviewComparison {
             Self::Unstaged => "unstaged",
             Self::Buffer => "buffer",
             Self::Head | Self::HeadToWorktree => "HEAD",
+            Self::AiChange => "AI",
         }
     }
 
@@ -57,11 +60,12 @@ impl ReviewComparison {
             Self::Buffer => "Unsaved · index → buffer",
             Self::Head => "Changes · HEAD → buffer",
             Self::HeadToWorktree => "Changes · HEAD → working tree",
+            Self::AiChange => "AI changes",
         }
     }
 
     fn uses_buffer(self) -> bool {
-        matches!(self, Self::Buffer | Self::Head)
+        matches!(self, Self::Buffer | Self::Head | Self::AiChange)
     }
 }
 
@@ -325,6 +329,9 @@ impl ReviewRequest {
             ReviewComparison::Head if self.buffer.is_some() => ComparisonKind::Head,
             ReviewComparison::Head | ReviewComparison::HeadToWorktree => {
                 ComparisonKind::HeadToWorktree
+            }
+            ReviewComparison::AiChange => {
+                anyhow::bail!("AI review sources require an AI change baseline")
             }
         };
         let comparison = if self.fresh_status {

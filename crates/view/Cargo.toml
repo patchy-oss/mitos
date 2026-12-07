@@ -51,6 +51,9 @@ snippets.workspace = true
 spelling.workspace = true
 dap.workspace = true
 debugger.workspace = true
+acp.workspace = true
+acp-types.workspace = true
+ai-review.workspace = true
 vcs.workspace = true
 
 indexmap.workspace = true
@@ -81,6 +84,7 @@ thiserror.workspace = true
 libc.workspace = true
 
 [dev-dependencies]
+acp = { workspace = true, features = ["test-support"] }
 core = { workspace = true, features = ["integration"] }
 # Headless editor tests run independent Tokio runtimes in parallel.
 event.workspace = true

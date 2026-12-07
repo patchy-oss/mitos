@@ -103,6 +103,8 @@ pub struct Editor {
     pub diff_providers: DiffProviderRegistry,
 
     pub(crate) debugger: crate::debugger::DebuggerState,
+    pub(crate) acp: crate::acp::AcpState,
+    pub(crate) ai_review: crate::features::ai_review::AiReviewState,
 
     pub syn_loader: Arc<ArcSwap<syntax::Loader>>,
     pub theme_loader: Arc<theme::Loader>,
@@ -159,6 +161,8 @@ pub enum EditorEvent {
     Completion(crate::features::completion::CompletionUpdate),
     LanguageServerMessage((LanguageServerId, Call)),
     DebuggerEvent((DebugAdapterId, dap::ClientEvent)),
+    AcpEvent((::acp::AgentId, ::acp::ClientEvent)),
+    AcpPermission(crate::acp::PermissionPrompt),
     IdleTimer,
     Redraw,
 }
@@ -249,6 +253,8 @@ impl Editor {
             pull_diagnostics: Default::default(),
             diff_providers,
             debugger: crate::debugger::DebuggerState::default(),
+            acp: crate::acp::AcpState::default(),
+            ai_review: crate::features::ai_review::AiReviewState::default(),
             syn_loader,
             theme_loader,
             last_theme: None,
@@ -758,6 +764,9 @@ impl Editor {
                 }
                 Some(event) = self.debugger.incoming.next() => {
                     return EditorEvent::DebuggerEvent(event)
+                }
+                Some(event) = self.acp.incoming.next() => {
+                    return EditorEvent::AcpEvent(event)
                 }
 
                 _ = redraw.requested() => return EditorEvent::Redraw,

@@ -2,7 +2,8 @@ use crate::{
     callbacks::EditorCallbackSender,
     events::ConfigDidChange,
     features::{
-        auto_reload, auto_save, blame, buffer_search, code_action_hint, code_actions, code_lenses,
+        ai_review, auto_reload, auto_save, blame, buffer_search, code_action_hint, code_actions,
+        code_lenses,
         completion::{self, CompletionEvent, CompletionHandler},
         diagnostics, document_colors, document_highlight, document_links, document_symbols, hover,
         inlay_hints, inline_completion, navigation, rename, semantic_tokens,
@@ -39,6 +40,7 @@ pub(crate) struct DocumentServices {
     pub word_index: word_index::WordIndexTrigger,
     pub auto_save: auto_save::AutoSaveTrigger,
     pub review: crate::features::change_review::ReviewTrigger,
+    pub ai_review: ai_review::AiReviewTrigger,
     pub spelling: tokio::sync::mpsc::Sender<spelling::SpellingEvent>,
     pub pull_diagnostics: diagnostics::pull::PullDiagnosticsHandler,
 }
@@ -76,6 +78,7 @@ pub struct Handlers {
     #[cfg(feature = "git")]
     pub git_operations: crate::features::git_operations::GitOperationsHandler,
     pub(crate) change_review: crate::features::change_review::Handler,
+    pub(crate) ai_review: ai_review::Handler,
     pub auto_reload: auto_reload::AutoReloadHandler,
     pub word_index: word_index::Handler,
     pub pull_diagnostics: diagnostics::pull::PullDiagnosticsHandler,
@@ -153,6 +156,7 @@ impl Handlers {
             #[cfg(feature = "git")]
             git_operations: crate::features::git_operations::GitOperationsHandler::default(),
             change_review: crate::features::change_review::Handler::new(callbacks.clone()),
+            ai_review: ai_review::Handler::new(callbacks.clone()),
             auto_reload: auto_reload::AutoReloadHandler::new(callbacks.clone(), config),
             word_index: word_index::Handler::spawn(),
             pull_diagnostics: diagnostics::pull::PullDiagnosticsHandler::new(callbacks.clone()),
@@ -181,6 +185,7 @@ impl Handlers {
                     word_index: self.word_index.document_trigger(),
                     auto_save: self.auto_save.trigger(),
                     review: self.change_review.document_trigger(),
+                    ai_review: self.ai_review.trigger(),
                     spelling: self.spelling.event_tx.clone(),
                     pull_diagnostics: self.pull_diagnostics.clone(),
                 })
@@ -247,6 +252,7 @@ fn register_hooks(events: &event::EventHub, document_hooks: DocumentHooks) {
     auto_save::register_hooks(events, document_hooks.clone());
     blame::register_hooks(events);
     crate::features::change_review::register_hooks(events, document_hooks.clone());
+    ai_review::register_hooks(events, document_hooks.clone());
     signature_help::register_hooks(events, document_hooks.clone());
     hover::register_hooks(events);
     navigation::register_hooks(events);
